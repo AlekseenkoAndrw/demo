@@ -1,0 +1,6 @@
+@LogDemo_HostAddress = http://localhost:5113
+
+GET {{LogDemo_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
