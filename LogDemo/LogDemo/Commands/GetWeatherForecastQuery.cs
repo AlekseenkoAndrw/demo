@@ -37,7 +37,7 @@ internal sealed class GetWeatherForecastQueryHandler : IRequestHandler<GetWeathe
                 .ToArray()
         };
 
-        _logger.LogInformation(new EventId(10100), "Completed");
+        _logger.LogInformation(EventsIds.WeatherForecastCreated, "");
 
         return Task.FromResult(response);
     }
