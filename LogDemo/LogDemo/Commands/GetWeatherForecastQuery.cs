@@ -9,7 +9,9 @@ public class GetWeatherForecastQueryResponse
     public IReadOnlyCollection<WeatherForecast> WeatherForecasts { get; set; }
 }
 
-
+/// <summary>
+/// Я добавил комментарий и исправил баг
+/// </summary>
 internal sealed class GetWeatherForecastQueryHandler : IRequestHandler<GetWeatherForecastQuery, GetWeatherForecastQueryResponse>
 {
     private readonly ILogger<GetWeatherForecastQueryHandler> _logger;
