@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="OrdDemo.Api/OrdDemo.Api.csproj" />
+  <Project Path="Erir.Mock.Api/Erir.Mock.Api.csproj" />
+</Solution>

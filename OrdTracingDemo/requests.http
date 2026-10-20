@@ -1,0 +1,31 @@
+@api = http://localhost:5201
+
+### Регистрация креатива — 202
+POST {{api}}/api/creatives
+Content-Type: application/json
+
+{"creativeId":"CREATIVE-418","contractId":"CONTRACT-1001"}
+
+### Регистрация акта с задержкой — 202
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-12345","contractId":"CONTRACT-1001","amount":125000,"slow":true}
+
+### Передача статистики — 202
+POST {{api}}/api/statistics
+Content-Type: application/json
+
+{"statisticsId":"STAT-2026-09-001","creativeId":"CREATIVE-418","invoiceId":"ACT-12345","impressions":185000}
+
+### Mock возвращает 503, основной API — 502
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-FAIL","contractId":"CONTRACT-1001","amount":125000,"fail":true}
+
+### Некорректная сумма — 400
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-BAD","contractId":"CONTRACT-1001","amount":0}

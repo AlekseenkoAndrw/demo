@@ -1,0 +1,40 @@
+name: ord-tracing-demo
+
+services:
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.22.0
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  otel-collector:
+    build:
+      context: .
+      dockerfile: Collector/Dockerfile
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      - jaeger
+
+  erir-mock-api:
+    build:
+      context: .
+      dockerfile: Erir.Mock.Api/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+    ports:
+      - "127.0.0.1:5202:8080"
+    depends_on:
+      - otel-collector
+
+  ord-demo-api:
+    build:
+      context: .
+      dockerfile: OrdDemo.Api/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      ErirMock__BaseUrl: http://erir-mock-api:8080
+    ports:
+      - "127.0.0.1:5201:8080"
+    depends_on:
+      - erir-mock-api
