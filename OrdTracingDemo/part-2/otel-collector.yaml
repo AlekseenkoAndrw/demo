@@ -1,0 +1,26 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  otlphttp/logstash:
+    logs_endpoint: http://logstash:8080/v1/logs
+    encoding: json
+    compression: none
+  debug:
+    verbosity: detailed
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [debug, otlphttp/logstash]
+    traces:
+      receivers: [otlp]
+      exporters: [otlp/jaeger]

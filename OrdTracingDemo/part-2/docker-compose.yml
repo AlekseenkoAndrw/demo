@@ -1,0 +1,89 @@
+name: ord-tracing-demo-part2
+
+services:
+  elasticsearch:
+    image: elasticsearch:9.3.2
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 5s
+      timeout: 7s
+      retries: 30
+
+  logstash:
+    image: logstash:9.3.2
+    environment:
+      LS_JAVA_OPTS: "-Xms256m -Xmx256m"
+      PIPELINE_WORKERS: "1"
+    volumes:
+      - ./Logstash/pipeline.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./Logstash/otlp_logs.rb:/usr/share/logstash/config/otlp_logs.rb:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9600/_node/pipelines/main"]
+      interval: 5s
+      timeout: 5s
+      retries: 45
+
+  kibana:
+    image: kibana:9.3.2
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.22.0
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  otel-collector:
+    build:
+      context: .
+      dockerfile: Collector/Dockerfile
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      jaeger:
+        condition: service_started
+      logstash:
+        condition: service_healthy
+
+  erir-mock-api:
+    build:
+      context: .
+      dockerfile: Erir.Mock.Api/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+    ports:
+      - "127.0.0.1:5202:8080"
+    depends_on:
+      - otel-collector
+
+  ord-demo-api:
+    build:
+      context: .
+      dockerfile: OrdDemo.Api/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://otel-collector:4318/v1/logs
+      Demo__SamplingRatio: ${DEMO_SAMPLING_RATIO:-1.0}
+      ErirMock__BaseUrl: http://erir-mock-api:8080
+    ports:
+      - "127.0.0.1:5201:8080"
+    depends_on:
+      - erir-mock-api
+
+volumes:
+  elastic-data:

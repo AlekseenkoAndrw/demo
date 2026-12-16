@@ -1,0 +1,31 @@
+@api = http://localhost:5201
+
+### Отправляем креатив. После ответа шлюза API вернёт 202
+POST {{api}}/api/creatives
+Content-Type: application/json
+
+{"creativeId":"CREATIVE-418","contractId":"CONTRACT-1001"}
+
+### Отправляем акт напрямую. Ждём ответа шлюза 1,8 секунды и получаем 202
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-12345","contractId":"CONTRACT-1001","amount":125000,"slow":true}
+
+### Передаём статистику по тому же креативу и акту. Ожидаем 202
+POST {{api}}/api/statistics
+Content-Type: application/json
+
+{"statisticsId":"STAT-2026-09-001","creativeId":"CREATIVE-418","invoiceId":"ACT-12345","impressions":185000}
+
+### Шлюз отвечает кодом 503. В ответе API увидим 502 и traceId для поиска в Jaeger
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-FAIL","contractId":"CONTRACT-1001","amount":125000,"fail":true}
+
+### Пробуем отправить акт с нулевой суммой. API вернёт 400 до вызова шлюза
+POST {{api}}/api/invoices
+Content-Type: application/json
+
+{"invoiceId":"ACT-BAD","contractId":"CONTRACT-1001","amount":0}

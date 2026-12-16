@@ -1,0 +1,4 @@
+services:
+  otel-collector:
+    build:
+      dockerfile: Collector/Tail.Dockerfile

@@ -1,0 +1,36 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  tail_sampling:
+    decision_wait: 15s
+    num_traces: 1000
+    policies:
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: slow
+        type: latency
+        latency: {threshold_ms: 1000}
+exporters:
+  otlphttp/logstash:
+    logs_endpoint: http://logstash:8080/v1/logs
+    encoding: json
+    compression: none
+  debug:
+    verbosity: detailed
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [tail_sampling]
+      exporters: [otlp/jaeger]
+    logs:
+      receivers: [otlp]
+      exporters: [debug, otlphttp/logstash]

@@ -1,4 +1,15 @@
 <Solution>
-  <Project Path="OrdDemo.Api/OrdDemo.Api.csproj" />
-  <Project Path="Erir.Mock.Api/Erir.Mock.Api.csproj" />
+  <Folder Name="/part-1/">
+    <File Path="part-1/README.md" />
+    <File Path="part-1/docker-compose.yml" />
+    <Project Path="part-1/OrdDemo.Api/OrdDemo.Api.csproj" />
+    <Project Path="part-1/Erir.Mock.Api/Erir.Mock.Api.csproj" />
+  </Folder>
+  <Folder Name="/part-2/">
+    <File Path="part-2/README.md" />
+    <File Path="part-2/docker-compose.yml" />
+    <File Path="part-2/compose.tail.yml" />
+    <Project Path="part-2/OrdDemo.Api/OrdDemo.Api.csproj" />
+    <Project Path="part-2/Erir.Mock.Api/Erir.Mock.Api.csproj" />
+  </Folder>
 </Solution>
