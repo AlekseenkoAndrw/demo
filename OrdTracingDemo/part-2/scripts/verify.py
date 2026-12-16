@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Отправляем документы напрямую и ищем в Jaeger путь от запроса к API до ответа шлюза."""
+"""Проверяем Swagger обоих API и трассировки прямой отправки документов.
+
+Запускайте на стандартном стенде с DEMO_SAMPLING_RATIO=1.0 без tail sampling.
+В этом режиме в Jaeger должны попасть и быстрые успешные запросы.
+"""
 import json
 import os
 import time
@@ -7,7 +11,10 @@ import urllib.error
 import urllib.request
 
 API = os.getenv('API_URL', 'http://localhost:5201').rstrip('/')
+MOCK = os.getenv('MOCK_URL', 'http://localhost:5202').rstrip('/')
 JAEGER = os.getenv('JAEGER_URL', 'http://localhost:16686').rstrip('/')
+
+HTTP_METHODS = {'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'}
 
 
 def request(url, payload=None):
@@ -36,30 +43,50 @@ def wait_for(call, description):
     raise AssertionError(f'{description}: превышено время ожидания; {last_error}')
 
 
-# Сверяем маршруты прямой отправки и проверяем, что в Swagger видны описания методов и полей.
-MOCK = os.getenv('MOCK_URL', 'http://localhost:5202').rstrip('/')
-for base, paths, model, field in [
-    (API, {'/api/creatives', '/api/invoices', '/api/statistics'}, 'RegisterInvoiceRequest', 'invoiceId'),
-    (MOCK, {'/internal/submissions'}, 'GatewaySubmission', 'operation'),
-]:
-    def swagger_ready():
+def check_swagger(base, expected, model, field):
+    def load_swagger():
         code, spec = request(base + '/swagger/v1/swagger.json')
         if code != 200:
-            return False
-        assert set(spec['paths']) == paths, spec['paths']
-        assert all(spec['paths'][path]['post']['summary'] for path in paths)
-        assert spec['components']['schemas'][model]['properties'][field]['description']
-        for schema in spec['components']['schemas'].values():
-            for flag in ('slow', 'fail'):
-                if flag in schema.get('properties', {}):
-                    assert schema['properties'][flag].get('default') is False
+            return None
         with urllib.request.urlopen(base + '/swagger/index.html', timeout=10) as response:
-            assert response.status == 200
-            assert 'Swagger UI' in response.read().decode()
-        return True
+            if response.status != 200 or 'Swagger UI' not in response.read().decode():
+                return None
+        return spec
 
-    wait_for(swagger_ready, 'Swagger не готов: ' + base)
+    # Ждём запуска сервиса. Если Swagger уже доступен, сразу показываем расхождения в контракте.
+    spec = wait_for(load_swagger, 'Swagger не готов: ' + base)
+    paths = spec['paths']
+    missing = expected.keys() - paths.keys()
+    extra = paths.keys() - expected.keys()
+    assert not missing, f'{base}: отсутствуют маршруты {sorted(missing)}'
+    assert not extra, f'{base}: лишние маршруты {sorted(extra)}'
+
+    for path, method in expected.items():
+        methods = paths[path].keys() & HTTP_METHODS
+        assert methods == {method}, f'{path}: ожидали {method.upper()}, получили {sorted(methods)}'
+        operation = paths[path][method]
+        assert operation.get('summary') and operation.get('description'), f'Нет описания {method.upper()} {path}'
+
+    schemas = spec['components']['schemas']
+    assert schemas[model]['properties'][field].get('description'), f'Нет описания {model}.{field}'
+    for name, schema in schemas.items():
+        properties = schema.get('properties', {})
+        for flag in ('slow', 'fail'):
+            if flag in properties:
+                assert properties[flag].get('default') is False, f'{name}.{flag} по умолчанию должен быть false'
     print('OK Swagger: ' + base + '/swagger')
+
+
+# Акт ставим в очередь через POST, а за результатом обращаемся через GET с номером операции.
+ord_routes = {
+    '/api/creatives': 'post',
+    '/api/invoices': 'post',
+    '/api/statistics': 'post',
+    '/api/invoices/background': 'post',
+    '/api/invoices/background/{id}': 'get',
+}
+check_swagger(API, ord_routes, 'RegisterInvoiceRequest', 'invoiceId')
+check_swagger(MOCK, {'/internal/submissions': 'post'}, 'GatewaySubmission', 'operation')
 
 wait_for(lambda: request(API + '/api/invoices', {})[0] == 400, 'API не готов')
 cases = [
